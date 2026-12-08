@@ -18,11 +18,39 @@ defmodule XPlane.Acf.ValidateTest do
              slot: 10,
              els: 10,
              array: "_flap1",
-             count: 4
+             count: 4,
+             message: message
            } = Enum.find(issues, &(&1.array == "_flap1"))
 
-    assert {:error, [%Issue{code: :element_count, slot: 2, els: 0}]} =
+    assert message =~ "Plane Maker"
+    assert message =~ "cold-load"
+    assert message =~ "wing tab"
+
+    assert {:error, [%Issue{code: :element_count, slot: 2, els: 0, message: message}]} =
              acf([{"_wing/2/_els", "0"}]) |> XPlane.Acf.parse()
+
+    assert message =~ "outside 1..10"
+    assert message =~ "at most 10 long"
+  end
+
+  test "read! raises the explanation" do
+    path = Path.join(System.tmp_dir!(), "acf_refuse_#{System.unique_integer([:positive])}.acf")
+
+    File.write!(
+      path,
+      acf([
+        {"_wing/10/_els", "10"},
+        {"_wing/10/_flap1/count", "4"}
+      ])
+    )
+
+    on_exit(fn -> File.rm(path) end)
+
+    assert_raise RuntimeError,
+                 ~r/refused #{Regex.escape(path)}.*Plane Maker's cold-load mesh/s,
+                 fn ->
+                   XPlane.Acf.read!(path)
+                 end
   end
 
   test "a wing with _els inside a long enough array loads" do
@@ -49,7 +77,8 @@ defmodule XPlane.Acf.ValidateTest do
   end
 
   test "_s_dim past the written stations is refused" do
-    assert {:error, [%Issue{code: :station_count, slot: 3, count: 2, station: 0}]} =
+    assert {:error,
+            [%Issue{code: :station_count, slot: 3, count: 2, station: 0, message: message}]} =
              acf([
                {"_part/3/_s_dim", "2"},
                {"_part/3/_geo_xyz/0,0,0", "1"},
@@ -57,10 +86,13 @@ defmodule XPlane.Acf.ValidateTest do
                {"_part/3/_geo_xyz/0,0,2", "3"}
              ])
              |> XPlane.Acf.parse()
+
+    assert message =~ "Plane Maker draws stations"
+    assert message =~ "never written"
   end
 
   test "a gap in the active stations is refused" do
-    assert {:error, [%Issue{code: :station_missing, slot: 5, station: 1}]} =
+    assert {:error, [%Issue{code: :station_missing, slot: 5, station: 1, message: message}]} =
              acf([
                {"_part/5/_s_dim", "3"},
                {"_part/5/_geo_xyz/0,0,0", "1"},
@@ -71,6 +103,9 @@ defmodule XPlane.Acf.ValidateTest do
                {"_part/5/_geo_xyz/2,0,2", "1"}
              ])
              |> XPlane.Acf.parse()
+
+    assert message =~ "no _geo_xyz point 0"
+    assert message =~ "skip or jump"
   end
 
   test "stations padded past _s_dim still load" do

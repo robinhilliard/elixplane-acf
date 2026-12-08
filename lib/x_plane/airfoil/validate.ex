@@ -96,7 +96,16 @@ defmodule XPlane.Airfoil.Validate do
     if String.trim(order || "") == "I" do
       []
     else
-      [error(:byte_order, nil, nil, "byte-order line must be I")]
+      [
+        error(
+          :byte_order,
+          nil,
+          nil,
+          "The first line is #{inspect(String.trim(order || ""))}, not \"I\". " <>
+            "A v1110 airfoil starts with that byte-order marker. " <>
+            "X-Plane and Airfoil Maker do not treat the rest of the file as an airfoil without it."
+        )
+      ]
     end
   end
 
@@ -104,7 +113,16 @@ defmodule XPlane.Airfoil.Validate do
     if String.trim(line || "") == @device_line do
       []
     else
-      [error(:device_line, nil, nil, "device line must be #{@device_line}")]
+      [
+        error(
+          :device_line,
+          nil,
+          nil,
+          "The device line is #{inspect(String.trim(line || ""))}, not \"#{@device_line}\". " <>
+            "Every v1110 airfoil uses that line to mark the start of the Laminar polar block. " <>
+            "A different line means the shape points and tables that follow are not a v1110 airfoil."
+        )
+      ]
     end
   end
 
@@ -120,7 +138,9 @@ defmodule XPlane.Airfoil.Validate do
         :shape_points,
         nil,
         nil,
-        "v1110 airfoil must have #{@shape_points} shape points, got #{n}"
+        "This v1110 airfoil has #{n} shape control points; the format has exactly #{@shape_points}. " <>
+          "Airfoil Maker draws the outline from those points, and the polar tables begin immediately after them. " <>
+          "A different count shifts the outline and the tables against each other."
       )
     ]
   end
@@ -143,7 +163,9 @@ defmodule XPlane.Airfoil.Validate do
         :parameter_count,
         index,
         nil,
-        "polar #{index} parameter line must have #{@param_count} floats, got #{length(params)}"
+        "Polar #{index} has a parameter line of #{length(params)} floats; a v1110 table starts with exactly #{@param_count}. " <>
+          "X-Plane reads that fixed header before the data rows. " <>
+          "A short or long line shifts every following row, so the alpha column is no longer the angle of attack."
       )
     ]
   end
@@ -156,7 +178,9 @@ defmodule XPlane.Airfoil.Validate do
             :row_count,
             index,
             nil,
-            "polar #{index} must have #{@row_count} rows, got #{length(points)}"
+            "Polar #{index} has #{length(points)} rows; a v1110 table has exactly #{@row_count} (1° outside ±20°, 0.1° from -20 to 20). " <>
+              "X-Plane reads a fixed number of rows per table and then treats the next parameter line as coefficient data. " <>
+              "The file still looks like text, but the sim flies it with garbage forces."
           )
         ]
 
@@ -184,7 +208,9 @@ defmodule XPlane.Airfoil.Validate do
             :alpha_grid,
             index,
             nil,
-            "polar #{index} alpha[#{i}] must be #{want}, got #{alpha}"
+            "Polar #{index} row #{i} has alpha #{fmt_num(alpha)}; the v1110 grid requires #{fmt_num(want)} there (1° outside ±20°, 0.1° inside). " <>
+              "X-Plane looks up the table on that fixed grid. " <>
+              "An alpha off the grid is read as the wrong angle, and the rows after it shift with it."
           )
         ]
     end
@@ -208,7 +234,9 @@ defmodule XPlane.Airfoil.Validate do
           :periodicity,
           index,
           nil,
-          "polar #{index} endpoints are not periodic"
+          "Polar #{index} does not match at ±180° (Cl, Cd, or Cm). " <>
+            "The curve jumps when angle of attack wraps around. " <>
+            "This is a warning, not a refusal: plenty of stock airfoils do this, and the file still loads."
         )
       ]
     end
@@ -226,7 +254,9 @@ defmodule XPlane.Airfoil.Validate do
             :parameter_mismatch,
             index,
             slot,
-            "polar #{index} slot #{slot} is #{got}, table value is #{want}"
+            "Polar #{index} parameter slot #{slot} is #{fmt_num(got)}, but the tabulated curve says #{fmt_num(want)}. " <>
+              "Airfoil Maker charts from the parameter line, not the rows, and rewrites the ±20° rows from that line when the file is opened. " <>
+              "Opening this file there would replace the table. The simulator uses the rows, so the file still loads."
           )
         ]
       else
@@ -296,6 +326,10 @@ defmodule XPlane.Airfoil.Validate do
       if abs(elem(point, 0) - alpha) < 1.0e-4, do: elem(point, col)
     end)
   end
+
+  defp fmt_num(n) when is_integer(n), do: Integer.to_string(n)
+
+  defp fmt_num(n) when is_float(n), do: :erlang.float_to_binary(n, [:compact, decimals: 4])
 
   defp error(code, polar, slot, message) do
     %Issue{code: code, severity: :error, polar: polar, slot: slot, message: message}

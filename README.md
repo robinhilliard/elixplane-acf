@@ -141,7 +141,8 @@ hd(plane.wings).airfoils        #=> %{root_1: %XPlane.Airfoil{}, ...}
 `read` and `parse` refuse an `.acf` whose wing `_els` is outside 1..10 or
 longer than a present element array, and a part whose `_s_dim` runs past the
 `_geo_xyz` stations that were written. A v1110 `.afl` is refused when a polar
-is not 721 rows on the canonical alpha grid. The file is not rewritten.
+is not 721 rows on the canonical alpha grid. Each error says what Plane Maker,
+Airfoil Maker, or X-Plane will do with that file. The file is not rewritten.
 
 `XPlane.Airfoil.warnings/1` reports a parameter line that does not describe
 its own table, and endpoints that are not periodic. Those do not fail `read`.

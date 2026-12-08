@@ -99,7 +99,12 @@ defmodule XPlane.Acf.Validate do
         code: :element_count,
         slot: index,
         els: els,
-        message: "wing #{index} _els #{els} is outside 1..#{@max_elements}"
+        message:
+          "Wing #{index} has _els #{els}, outside 1..#{@max_elements}. " <>
+            "Plane Maker treats _els as how many control-array entries to read on open, " <>
+            "and those arrays are stored at most #{@max_elements} long. " <>
+            "A count outside that range makes the cold-load wing mesh read past the arrays " <>
+            "and draw a corrupted panel until a wing tab rebuilds it."
       }
     ]
   end
@@ -119,7 +124,11 @@ defmodule XPlane.Acf.Validate do
               els: els,
               array: name,
               count: count,
-              message: "wing #{index} _els #{els} exceeds #{name} count #{count}"
+              message:
+                "Wing #{index} has _els #{els}, but #{name} only has #{count} entries. " <>
+                  "Plane Maker's cold-load mesh walks _els entries of #{name}. " <>
+                  "Past the stored array it reads whatever follows in the file, " <>
+                  "so the panel is drawn wrong (rotated or too long) until a wing tab rebuilds it from the airfoils."
             }
           ]
 
@@ -191,7 +200,9 @@ defmodule XPlane.Acf.Validate do
               code: :station_count,
               slot: index,
               count: s_dim,
-              message: "part #{index} _s_dim #{raw} is below 1"
+              message:
+                "Part #{index} has _s_dim #{raw}. " <>
+                  "_s_dim is how many mesh stations Plane Maker draws for that part on a cold load, so it has to be at least 1."
             }
           ]
         else
@@ -223,7 +234,9 @@ defmodule XPlane.Acf.Validate do
             count: s_dim,
             station: Enum.max(complete),
             message:
-              "part #{index} _s_dim #{s_dim} runs past the last written _geo_xyz station #{Enum.max(complete)}"
+              "Part #{index} has _s_dim #{s_dim}, but the last complete _geo_xyz station is #{Enum.max(complete)}. " <>
+                "Plane Maker draws stations 0 through _s_dim - 1 when the file is opened. " <>
+                "Stations that were never written are read as garbage, so the part mesh is wrong until it is rebuilt."
           }
         ]
 
@@ -238,7 +251,9 @@ defmodule XPlane.Acf.Validate do
                 slot: index,
                 count: s_dim,
                 station: si,
-                message: "part #{index} _geo_xyz station #{si} is missing point 0"
+                message:
+                  "Part #{index} station #{si} has no _geo_xyz point 0, and _s_dim is #{s_dim}, so Plane Maker will read that station on a cold load. " <>
+                    "A hole in the active stations makes the mesh skip or jump."
               }
             ]
           end

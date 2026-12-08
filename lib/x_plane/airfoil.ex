@@ -85,12 +85,24 @@ defmodule XPlane.Airfoil do
   @spec warnings(t()) :: [XPlane.Airfoil.Validate.Issue.t()]
   defdelegate warnings(airfoil), to: Validate
 
+  defp refusal(path, reasons) when is_list(reasons) do
+    detail =
+      Enum.map_join(reasons, "\n", fn
+        %{message: message} when is_binary(message) -> message
+        other -> inspect(other)
+      end)
+
+    "refused #{path}:\n#{detail}"
+  end
+
+  defp refusal(path, reason), do: "could not read #{path}: #{inspect(reason)}"
+
   @doc "Read a `.afl` file, raising on error."
   @spec read!(Path.t()) :: t()
   def read!(path) do
     case read(path) do
       {:ok, airfoil} -> airfoil
-      {:error, reason} -> raise "could not read #{inspect(path)}: #{inspect(reason)}"
+      {:error, reason} -> raise refusal(path, reason)
     end
   end
 

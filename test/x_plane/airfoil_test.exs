@@ -63,10 +63,15 @@ defmodule XPlane.AirfoilTest do
       assert XPlane.Airfoil.to_string(foil) == @afl_1110
     end
 
-    test "public parse rejects a short v1110 table" do
-      assert {:error, [issue | _]} = XPlane.Airfoil.parse(@afl_1110)
-      assert issue.severity == :error
-      assert issue.code in [:shape_points, :row_count, :parameter_count, :device_line]
+    test "public parse rejects a short v1110 table and says why" do
+      assert {:error, issues} = XPlane.Airfoil.parse(@afl_1110)
+      assert Enum.all?(issues, &(&1.severity == :error))
+
+      by_code = Map.new(issues, &{&1.code, &1.message})
+      assert by_code[:device_line] =~ "not a v1110 airfoil"
+      assert by_code[:shape_points] =~ "Airfoil Maker draws the outline"
+      assert by_code[:row_count] =~ "garbage forces"
+      assert by_code[:parameter_count] =~ "angle of attack"
     end
   end
 

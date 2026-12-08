@@ -23,8 +23,19 @@ defmodule XPlane.AirfoilValidateTest do
     params = List.replace_at(AirfoilGrid.default_params(0.28), 1, 0.5)
     assert {:ok, foil} = XPlane.Airfoil.parse(AirfoilGrid.v1110(params: params))
 
-    assert [%Issue{code: :parameter_mismatch, severity: :warning, polar: 0, slot: 1}] =
+    assert [
+             %Issue{
+               code: :parameter_mismatch,
+               severity: :warning,
+               polar: 0,
+               slot: 1,
+               message: message
+             }
+           ] =
              XPlane.Airfoil.warnings(foil)
+
+    assert message =~ "Airfoil Maker"
+    assert message =~ "rewrites the ±20° rows"
   end
 
   test "a version 900 airfoil is not held to the v1110 grid" do

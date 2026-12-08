@@ -56,12 +56,24 @@ defmodule XPlane.Acf do
   @spec validate(t()) :: {:ok, t()} | {:error, [XPlane.Acf.Validate.Issue.t()]}
   defdelegate validate(doc), to: Validate
 
+  defp refusal(path, reasons) when is_list(reasons) do
+    detail =
+      Enum.map_join(reasons, "\n", fn
+        %{message: message} when is_binary(message) -> message
+        other -> inspect(other)
+      end)
+
+    "refused #{path}:\n#{detail}"
+  end
+
+  defp refusal(path, reason), do: "could not read #{path}: #{inspect(reason)}"
+
   @doc "Read a `.acf` file, raising on error."
   @spec read!(Path.t()) :: t()
   def read!(path) do
     case read(path) do
       {:ok, doc} -> doc
-      {:error, reason} -> raise "could not read #{inspect(path)}: #{inspect(reason)}"
+      {:error, reason} -> raise refusal(path, reason)
     end
   end
 
