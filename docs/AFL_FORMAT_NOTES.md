@@ -33,9 +33,10 @@ parses fine here but behaves pathologically in X-Plane, presumably because the
 sim reads a fixed number of rows per table and then treats the following
 parameter line as coefficient data.
 
-**Suggested validation:** flag any table whose row count is not 721 or whose
-alpha column deviates from the canonical grid. This is cheap and catches a
-whole class of generator bugs that round-trip cleanly.
+`XPlane.Airfoil.read/1` and `parse/1` reject a v1110 file whose row count is
+not 721 or whose alpha column deviates from the canonical grid. Versions 700
+and 900 are unchanged. This catches generator bugs that the lossless parser
+would otherwise accept.
 
 ### Deliberately not invariants
 
@@ -72,14 +73,18 @@ Slots 5, 6, 8, 9, 10 and 12–18 are curve-shape exponents and secondary drag
 terms; they did not decode confidently. Observed ranges: slot 5 `0…20`,
 slot 6 `0.6…4`, slot 9 `0.06…2.9`, slot 14 `1.6…4.5`.
 
-**Suggested API:** give `XPlane.Airfoil.Polar` named accessors for the decoded
-slots (`cl_slope_per_deg`, `cl_at_zero_alpha`, `alpha_cl_min`, `alpha_cl_max`,
-`cl_max`, `cd_min`, `cm_max`, `cm_min`) while keeping `params` as the
-authoritative raw list for byte-exact round-trip.
+`XPlane.Airfoil.Polar` reads the decoded slots by name (`cl_slope_per_deg`,
+`cl_at_zero_alpha`, `alpha_cl_min`, `alpha_cl_max`, `cl_max`, `cd_min`,
+`cm_max`, `cm_min`). `params` stays the raw list used for a byte-exact
+round-trip.
 
-**Suggested validation:** warn when a decoded slot disagrees with the value
-derived from that table's own points beyond a tolerance. That mismatch is what
-makes a file dangerous to open in Airfoil Maker.
+`XPlane.Airfoil.warnings/1` reports a decoded slot that disagrees with the
+value derived from that table's own points by more than 0.02. Slot 1 is a
+least-squares `dCl/dα` per degree over ±6°. The other checked slots are read
+from the ±20° band. The warning does not fail `read`: the file is still an
+airfoil, and the mismatch is what makes it dangerous to open in Airfoil Maker.
+Endpoint periodicity is a warning for the same reason. It fails on real
+Laminar tables.
 
 ## Airfoil Maker hazard worth documenting for users
 

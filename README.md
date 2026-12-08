@@ -136,13 +136,18 @@ hd(plane.wings).airfoil_files   #=> %{root_1: "clark-y_16.afl", tip_1: "clark-y_
 hd(plane.wings).airfoils        #=> %{root_1: %XPlane.Airfoil{}, ...}
 ```
 
-## Format notes / future validation
+## Validation
 
-Practical ACF·AFL knowledge from Plane Maker cold-load debugging (element-array
-`_els` invariants, `_wing` vs `_part` roles, what parse success does **not**
-guarantee) lives in [`docs/FORMAT_NOTES.md`](docs/FORMAT_NOTES.md). Use that when
-extending Schema, adding validators, or diagnosing files that round-trip but
-mis-draw until a wing tab is opened.
+`read` and `parse` refuse an `.acf` whose wing `_els` is outside 1..10 or
+longer than a present element array, and a part whose `_s_dim` runs past the
+`_geo_xyz` stations that were written. A v1110 `.afl` is refused when a polar
+is not 721 rows on the canonical alpha grid. The file is not rewritten.
+
+`XPlane.Airfoil.warnings/1` reports a parameter line that does not describe
+its own table, and endpoints that are not periodic. Those do not fail `read`.
+
+Details: [`docs/FORMAT_NOTES.md`](docs/FORMAT_NOTES.md) and
+[`docs/AFL_FORMAT_NOTES.md`](docs/AFL_FORMAT_NOTES.md).
 
 ## Generating docs
 

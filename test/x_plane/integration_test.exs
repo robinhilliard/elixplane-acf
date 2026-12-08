@@ -15,27 +15,11 @@ defmodule XPlane.IntegrationTest do
   PROPERTIES_END
   """
 
-  @afl """
-  I
-  1110 Version
-  1234 device type code XA EA
-  0.090000
-  0.750000
-  -0.25000 0.00000
-  0.75000 0.00000
-  1
-  0.28000 0.5 0.1
-  alpha cl cd cm:
-  -180.0 0.225 0.047 0.056
-  0.0 0.500 0.010 -0.040
-  180.0 0.225 0.047 0.056
-  """
-
   setup do
     root = Path.join(System.tmp_dir!(), "acf_int_#{System.unique_integer([:positive])}")
     File.mkdir_p!(Path.join(root, "airfoils"))
     File.write!(Path.join(root, "plane.acf"), @acf)
-    File.write!(Path.join([root, "airfoils", "mini.afl"]), @afl)
+    File.write!(Path.join([root, "airfoils", "mini.afl"]), XPlane.Test.AirfoilGrid.v1110())
     on_exit(fn -> File.rm_rf!(root) end)
     %{root: root, acf_path: Path.join(root, "plane.acf")}
   end

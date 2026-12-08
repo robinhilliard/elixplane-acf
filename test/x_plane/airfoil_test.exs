@@ -1,6 +1,8 @@
 defmodule XPlane.AirfoilTest do
   use ExUnit.Case, async: true
 
+  alias XPlane.Airfoil.Parser
+
   @afl_1110 """
   I
   1110 Version
@@ -35,9 +37,9 @@ defmodule XPlane.AirfoilTest do
   180.0 -0.375 0.011 -0.076
   """
 
-  describe "1110 (modern)" do
+  describe "1110 parser" do
     setup do
-      {:ok, foil} = XPlane.Airfoil.parse(@afl_1110)
+      {:ok, foil} = Parser.parse_string(@afl_1110)
       %{foil: foil}
     end
 
@@ -60,6 +62,25 @@ defmodule XPlane.AirfoilTest do
     test "byte-exact round trip", %{foil: foil} do
       assert XPlane.Airfoil.to_string(foil) == @afl_1110
     end
+
+    test "public parse rejects a short v1110 table" do
+      assert {:error, [issue | _]} = XPlane.Airfoil.parse(@afl_1110)
+      assert issue.severity == :error
+      assert issue.code in [:shape_points, :row_count, :parameter_count, :device_line]
+    end
+  end
+
+  describe "canonical v1110" do
+    test "public parse accepts the 721-row grid and round-trips" do
+      text = XPlane.Test.AirfoilGrid.v1110()
+      assert {:ok, foil} = XPlane.Airfoil.parse(text)
+      assert foil.version == 1110
+      assert length(foil.shape_points) == 14
+      assert length(foil.polars) == 1
+      assert length(hd(foil.polars).points) == 721
+      assert XPlane.Airfoil.to_string(foil) == text
+      assert XPlane.Airfoil.warnings(foil) == []
+    end
   end
 
   describe "900 (legacy)" do
@@ -77,13 +98,14 @@ defmodule XPlane.AirfoilTest do
   end
 
   describe "bare-CR line endings" do
-    test "detected and round-tripped, structure still parsed" do
+    test "detected and round-tripped by the parser" do
       cr = String.replace(@afl_1110, "\n", "\r")
-      {:ok, foil} = XPlane.Airfoil.parse(cr)
+      {:ok, foil} = Parser.parse_string(cr)
       assert foil.eol == "\r"
       assert foil.version == 1110
       assert length(foil.polars) == 2
       assert XPlane.Airfoil.to_string(foil) == cr
+      assert {:error, _} = XPlane.Airfoil.parse(cr)
     end
   end
 end

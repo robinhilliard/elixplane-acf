@@ -22,17 +22,39 @@ defmodule XPlane.Acf do
 
   import Kernel, except: [to_string: 1]
 
-  alias XPlane.Acf.{Document, Encoder, Parser}
+  alias XPlane.Acf.{Document, Encoder, Parser, Validate}
 
   @type t :: Document.t()
 
-  @doc "Parse `.acf` contents from a string."
-  @spec parse(String.t()) :: {:ok, t()} | {:error, term()}
-  defdelegate parse(content), to: Parser, as: :parse_string
+  @doc """
+  Parse `.acf` contents from a string.
 
-  @doc "Read and parse a `.acf` file from disk."
+  A document that fails `XPlane.Acf.Validate.validate/1` comes back as
+  `{:error, [XPlane.Acf.Validate.Issue.t()]}` and is not returned.
+  """
+  @spec parse(String.t()) :: {:ok, t()} | {:error, term()}
+  def parse(content) when is_binary(content) do
+    with {:ok, doc} <- Parser.parse_string(content) do
+      Validate.validate(doc)
+    end
+  end
+
+  @doc """
+  Read and parse a `.acf` file from disk.
+
+  A document that fails `XPlane.Acf.Validate.validate/1` comes back as
+  `{:error, [XPlane.Acf.Validate.Issue.t()]}` and is not returned.
+  """
   @spec read(Path.t()) :: {:ok, t()} | {:error, term()}
-  defdelegate read(path), to: Parser, as: :parse_file
+  def read(path) do
+    with {:ok, doc} <- Parser.parse_file(path) do
+      Validate.validate(doc)
+    end
+  end
+
+  @doc "Run the structural checks. See `XPlane.Acf.Validate.validate/1`."
+  @spec validate(t()) :: {:ok, t()} | {:error, [XPlane.Acf.Validate.Issue.t()]}
+  defdelegate validate(doc), to: Validate
 
   @doc "Read a `.acf` file, raising on error."
   @spec read!(Path.t()) :: t()

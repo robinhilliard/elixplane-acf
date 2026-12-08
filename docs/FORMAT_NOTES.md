@@ -36,7 +36,7 @@ On XP11 wing slots observed in Decathlon / dronepeg:
 
 If `_els` is larger than the padded array length, PM’s open-time mesh path can read past the arrays and corrupt the panel (outboard wing looked rotated / too long) until a wing tab rebuilds from airfoils.
 
-**Suggested API (future):** e.g. `XPlane.Acf.Validate.wing_elements/1` → `{:ok, acf} | {:error, [%Issue{}]}` listing slot, `_els`, and short array counts. Optional strict mode in `read/2`.
+`XPlane.Acf.read/1` and `parse/1` run this check. A failing file comes back as `{:error, [%XPlane.Acf.Validate.Issue{}]}` naming the slot, `_els`, and the short array count. The document is not returned and the file is not rewritten.
 
 ## `_wing` vs `_part` (wings)
 
@@ -73,8 +73,8 @@ Format decode, structural invariants and parameter-line semantics: [`AFL_FORMAT_
 |-------|------|---------------------|--------------|
 | Syntax | Parse ACF / AFL | ✅ | Keep corpus round-trips |
 | Assets | Airfoil/OBJ/WAV paths exist | ✅ `Asset.missing` | — |
-| Semantic map | `aircraft/1`, `Wing`, … | ✅ partial | Crib, join, `_els`, `_part` dims |
-| Structural safety | `_els` vs array counts; sane `_s_dim` | ❌ | Add `Validate` module |
+| Semantic map | `aircraft/1`, `Wing`, `Part` | ✅ crib, `_els`, join, part origin / `_s_dim` / `_r_dim` | — |
+| Structural safety | `_els` vs array counts; sane `_s_dim` | ✅ `Validate`, enforced by `read`/`parse` | — |
 | Oracle / shape | Diff `_geo_xyz` / crib vs known-good | ❌ (belongs in consumer or optional tool) | Optional analyze helpers |
 | Plane Maker behaviour | Cold-load mesh / no MACIBM | ❌ (OS automation) | Document as out of scope; consumers own PM smoke |
 
@@ -89,4 +89,4 @@ Format decode, structural invariants and parameter-line semantics: [`AFL_FORMAT_
 
 ## Out of scope for the lossless core
 
-Do not break byte-exact round-trip to “fix” bad files. Validation and Schema enrichment should be **opt-in** layers on top of the property document.
+Do not rewrite a file to “fix” it. `read`/`parse` refuse a document that breaks the structural rules above. A file that passes is still written back byte-for-byte unless you change a property.
