@@ -5,7 +5,7 @@ defmodule XPlane.Acf.Aircraft do
 
   It exposes curated identity, mass/CG and performance scalars plus lists of
   the component structs (`wings`, `engines`, `props`, `gears`,
-  `weight_stations`, `lights`, `objects`, `doors`). The originating `document`
+  `weight_stations`, `lights`, `objects`, `doors`, `parts`). The originating `document`
   is retained so downstream helpers (assets, airfoil loading) and the lossless
   property API remain available:
 

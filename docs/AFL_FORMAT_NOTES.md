@@ -11,10 +11,12 @@ authored files. That is still the right target for validation, but the observed
 uniformity is partly an artifact of a single writer. A corpus assembled from
 untouched installs would strengthen every claim below.
 
-`XPlane.Airfoil` parses and round-trips these files today, but it exposes the
-parameter line as an opaque `[float()]` and applies no structural validation.
-Everything below is a candidate for `XPlane.Airfoil` / a future `Validate`
-module.
+`XPlane.Airfoil.read/1` and `parse/1` run `XPlane.Airfoil.Validate.structure/1`
+on version 1110 and return `{:error, [Issue]}` when a header or polar table
+breaks the grid below. `params` stays the raw float list used for a byte-exact
+round-trip. Named readers on `XPlane.Airfoil.Polar` pick out the decoded slots.
+`XPlane.Airfoil.warnings/1` reports a parameter line that does not describe its
+table, and endpoints that are not periodic. Those do not fail `read`.
 
 ## Structural invariants (zero exceptions in 217 files)
 

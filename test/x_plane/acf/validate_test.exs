@@ -53,6 +53,13 @@ defmodule XPlane.Acf.ValidateTest do
                  end
   end
 
+  test "a wing with _els and no element arrays loads" do
+    text = acf([{"_wing/2/_els", "4"}])
+    assert {:ok, doc} = XPlane.Acf.parse(text)
+    assert {:ok, ^doc} = Validate.wing_elements(doc)
+    assert XPlane.Acf.to_string(doc) == text
+  end
+
   test "a wing with _els inside a long enough array loads" do
     text =
       acf([
@@ -74,6 +81,13 @@ defmodule XPlane.Acf.ValidateTest do
                {"_wing/1/_flap1_crat/count", "2"}
              ])
              |> XPlane.Acf.parse()
+  end
+
+  test "_s_dim below 1 is refused" do
+    assert {:error, [%Issue{code: :station_count, slot: 3, count: 0, message: message}]} =
+             acf([{"_part/3/_s_dim", "0"}]) |> XPlane.Acf.parse()
+
+    assert message =~ "at least 1"
   end
 
   test "_s_dim past the written stations is refused" do
