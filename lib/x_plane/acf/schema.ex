@@ -120,6 +120,14 @@ defmodule XPlane.Acf.Schema do
     {:retract_angle, "_ret_ang", :float}
   ]
 
+  @part [
+    {:origin_x, "_part_x", :float},
+    {:origin_y, "_part_y", :float},
+    {:origin_z, "_part_z", :float},
+    {:station_count, "_s_dim", :integer},
+    {:ring_count, "_r_dim", :integer}
+  ]
+
   @prefixes %{
     wing: "_wing",
     engine: "_engn",
@@ -128,12 +136,22 @@ defmodule XPlane.Acf.Schema do
     weight_station: "_cgpt",
     light: "_lite",
     object: "_obja",
-    door: "_door"
+    door: "_door",
+    part: "_part"
   }
 
   @type field_spec :: {atom(), String.t(), :string | :float | :integer | :boolean}
   @type kind ::
-          :aircraft | :wing | :engine | :prop | :gear | :weight_station | :light | :object | :door
+          :aircraft
+          | :wing
+          | :engine
+          | :prop
+          | :gear
+          | :weight_station
+          | :light
+          | :object
+          | :door
+          | :part
 
   @doc "Field specifications for a kind."
   @spec fields(kind()) :: [field_spec()]
@@ -146,6 +164,7 @@ defmodule XPlane.Acf.Schema do
   def fields(:light), do: @light
   def fields(:object), do: @object
   def fields(:door), do: @door
+  def fields(:part), do: @part
 
   @doc "Property group prefix for a component kind (e.g. `:wing` -> `\"_wing\"`)."
   @spec prefix(atom()) :: String.t()

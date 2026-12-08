@@ -2,7 +2,7 @@
 
 Practical knowledge for validating and extending `elixplane_acf`. Source of experience: parametric dronepeg export vs a Plane Maker–saved oracle (X-Plane 11). Export-side workflow lives in the dronepeg repo (`docs/XPLANE_EXPORT.md`).
 
-The library’s core guarantee remains **byte-exact round-trip**. The notes below are **semantic / safety** knowledge — candidates for future validators and richer `Wing` / `Part` models — not changes to the lossless property layer.
+The library’s core guarantee remains **byte-exact round-trip** for a file that passes the structural checks. `XPlane.Acf.read/1` and `parse/1` run `XPlane.Acf.Validate` and return `{:error, [Issue]}` instead of a document when a wing element array or a part station count is broken. The file is not rewritten.
 
 ## Layers inside one `.acf`
 
@@ -36,7 +36,7 @@ On XP11 wing slots observed in Decathlon / dronepeg:
 
 If `_els` is larger than the padded array length, PM’s open-time mesh path can read past the arrays and corrupt the panel (outboard wing looked rotated / too long) until a wing tab rebuilds from airfoils.
 
-**Suggested API (future):** e.g. `XPlane.Acf.Validate.wing_elements/1` → `{:ok, acf} | {:error, [%Issue{}]}` listing slot, `_els`, and short array counts. Optional strict mode in `read/2`.
+`XPlane.Acf.read/1` and `parse/1` run this check. A failing file comes back as `{:error, [%XPlane.Acf.Validate.Issue{}]}` naming the slot, `_els`, and the short array count. The document is not returned and the file is not rewritten.
 
 ## `_wing` vs `_part` (wings)
 
@@ -55,14 +55,14 @@ Body parts (fuselage) remain a separate encoding problem: treat `_geo_xyz` as au
 
 - Joined panels use `_semilen_JND` and crib blending between parent tip and child root.
 - `_c_off_for_RIB` should normally be **0**; non-zero “leading edge offset” in the UI can be **derived** from bad part/wing consistency rather than a deliberate export field.
-- Semantic `Wing` today exposes chords/dihedral/airfoils; join/crib/element arrays are still property-layer concerns unless Schema grows.
+- `XPlane.Acf.Wing` exposes `crib` (`_crib_x/y/z_arm`), `le_offsets` (`_c_off_for_RIB`), and the same-index `part` when that `_part` slot exists. A non-zero leading-edge offset is readable and is not a validation error. `_semilen_JND` stays on the property layer.
 
 ## `.afl` airfoils
 
 Format decode, structural invariants and parameter-line semantics: [`AFL_FORMAT_NOTES.md`](AFL_FORMAT_NOTES.md).
 
 - Versions 700 / 900 / 1110 are already parsed with round-trip in `XPlane.Airfoil`.
-- v1110 tables are always 721 rows on a fixed alpha grid; a parse that succeeds says nothing about whether X-Plane can fly the file.
+- `XPlane.Airfoil.read/1` and `parse/1` refuse a v1110 table that is not 721 rows on the fixed alpha grid. Versions 700 and 900 are unchanged. See [`AFL_FORMAT_NOTES.md`](AFL_FORMAT_NOTES.md).
 - Asset enumeration via `_afl_file_*` + `XPlane.Acf.Asset.missing/1` remains the right first check.
 - Cold-load and wing-tab rebuild both need resolvable paths; missing foils are a separate failure mode from `_els` corruption.
 - No need for OBJ to validate aero join.
@@ -73,12 +73,12 @@ Format decode, structural invariants and parameter-line semantics: [`AFL_FORMAT_
 |-------|------|---------------------|--------------|
 | Syntax | Parse ACF / AFL | ✅ | Keep corpus round-trips |
 | Assets | Airfoil/OBJ/WAV paths exist | ✅ `Asset.missing` | — |
-| Semantic map | `aircraft/1`, `Wing`, … | ✅ partial | Crib, join, `_els`, `_part` dims |
-| Structural safety | `_els` vs array counts; sane `_s_dim` | ❌ | Add `Validate` module |
+| Semantic map | `aircraft/1`, `Wing`, `Part` | ✅ crib, `_els`, join, part origin / `_s_dim` / `_r_dim` | — |
+| Structural safety | `_els` vs array counts; sane `_s_dim` | ✅ `Validate`, enforced by `read`/`parse` | — |
 | Oracle / shape | Diff `_geo_xyz` / crib vs known-good | ❌ (belongs in consumer or optional tool) | Optional analyze helpers |
 | Plane Maker behaviour | Cold-load mesh / no MACIBM | ❌ (OS automation) | Document as out of scope; consumers own PM smoke |
 
-**Important:** `read` success ≠ “safe for Plane Maker cold load”.
+`read` success means the structural rules in this note passed. It does not mean the mesh matches an oracle, or that Plane Maker was opened.
 
 ## Debugging playbook (for library tests / agent use)
 
@@ -89,4 +89,4 @@ Format decode, structural invariants and parameter-line semantics: [`AFL_FORMAT_
 
 ## Out of scope for the lossless core
 
-Do not break byte-exact round-trip to “fix” bad files. Validation and Schema enrichment should be **opt-in** layers on top of the property document.
+Do not rewrite a file to “fix” it. `read`/`parse` refuse a document that breaks the structural rules above. A file that passes is still written back byte-for-byte unless you change a property.

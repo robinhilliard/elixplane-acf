@@ -5,7 +5,7 @@ defmodule XPlane.Acf.Aircraft do
 
   It exposes curated identity, mass/CG and performance scalars plus lists of
   the component structs (`wings`, `engines`, `props`, `gears`,
-  `weight_stations`, `lights`, `objects`, `doors`). The originating `document`
+  `weight_stations`, `lights`, `objects`, `doors`, `parts`). The originating `document`
   is retained so downstream helpers (assets, airfoil loading) and the lossless
   property API remain available:
 
@@ -19,7 +19,7 @@ defmodule XPlane.Acf.Aircraft do
   rebuild the model.
   """
 
-  alias XPlane.Acf.{Door, Engine, Gear, Light, Object, Prop, Schema, WeightStation, Wing}
+  alias XPlane.Acf.{Door, Engine, Gear, Light, Object, Part, Prop, Schema, WeightStation, Wing}
 
   @scalar_fields Schema.fields(:aircraft) |> Enum.map(&elem(&1, 0))
 
@@ -34,7 +34,8 @@ defmodule XPlane.Acf.Aircraft do
               :weight_stations,
               :lights,
               :objects,
-              :doors
+              :doors,
+              :parts
             ] ++ @scalar_fields
 
   @type t :: %__MODULE__{}
@@ -57,7 +58,8 @@ defmodule XPlane.Acf.Aircraft do
         weight_stations: WeightStation.all(doc),
         lights: Light.all(doc),
         objects: Object.all(doc),
-        doors: Door.all(doc)
+        doors: Door.all(doc),
+        parts: Part.all(doc)
       })
     )
   end

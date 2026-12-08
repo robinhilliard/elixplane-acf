@@ -19,7 +19,7 @@ defmodule XPlane.Airfoil do
 
   import Kernel, except: [to_string: 1]
 
-  alias XPlane.Airfoil.{Encoder, Parser}
+  alias XPlane.Airfoil.{Encoder, Parser, Validate}
 
   defstruct [
     :byte_order,
@@ -51,20 +51,58 @@ defmodule XPlane.Airfoil do
           name: String.t() | nil
         }
 
-  @doc "Parse `.afl` contents from a string."
-  @spec parse(String.t()) :: {:ok, t()} | {:error, term()}
-  defdelegate parse(content), to: Parser, as: :parse_string
+  @doc """
+  Parse `.afl` contents from a string.
 
-  @doc "Read and parse a `.afl` file from disk."
+  A version 1110 airfoil that fails `XPlane.Airfoil.Validate.structure/1`
+  comes back as `{:error, [XPlane.Airfoil.Validate.Issue.t()]}`.
+  """
+  @spec parse(String.t()) :: {:ok, t()} | {:error, term()}
+  def parse(content) when is_binary(content) do
+    with {:ok, airfoil} <- Parser.parse_string(content) do
+      Validate.structure(airfoil)
+    end
+  end
+
+  @doc """
+  Read and parse a `.afl` file from disk.
+
+  A version 1110 airfoil that fails `XPlane.Airfoil.Validate.structure/1`
+  comes back as `{:error, [XPlane.Airfoil.Validate.Issue.t()]}`.
+  """
   @spec read(Path.t()) :: {:ok, t()} | {:error, term()}
-  defdelegate read(path), to: Parser, as: :parse_file
+  def read(path) do
+    with {:ok, airfoil} <- Parser.parse_file(path) do
+      Validate.structure(airfoil)
+    end
+  end
+
+  @doc "Structural checks for a version 1110 airfoil. See `XPlane.Airfoil.Validate.structure/1`."
+  @spec validate(t()) :: {:ok, t()} | {:error, [XPlane.Airfoil.Validate.Issue.t()]}
+  defdelegate validate(airfoil), to: Validate, as: :structure
+
+  @doc "Parameter-line and periodicity warnings. See `XPlane.Airfoil.Validate.warnings/1`."
+  @spec warnings(t()) :: [XPlane.Airfoil.Validate.Issue.t()]
+  defdelegate warnings(airfoil), to: Validate
+
+  defp refusal(path, reasons) when is_list(reasons) do
+    detail =
+      Enum.map_join(reasons, "\n", fn
+        %{message: message} when is_binary(message) -> message
+        other -> inspect(other)
+      end)
+
+    "refused #{path}:\n#{detail}"
+  end
+
+  defp refusal(path, reason), do: "could not read #{path}: #{inspect(reason)}"
 
   @doc "Read a `.afl` file, raising on error."
   @spec read!(Path.t()) :: t()
   def read!(path) do
     case read(path) do
       {:ok, airfoil} -> airfoil
-      {:error, reason} -> raise "could not read #{inspect(path)}: #{inspect(reason)}"
+      {:error, reason} -> raise refusal(path, reason)
     end
   end
 

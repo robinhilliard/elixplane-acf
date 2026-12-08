@@ -48,7 +48,7 @@ defmodule XPlane.Acf.MixProject do
     [
       main: "XPlane.Acf",
       source_url: @source_url,
-      extras: ["README.md", "LICENSE"]
+      extras: ["README.md", "docs/FORMAT_NOTES.md", "docs/AFL_FORMAT_NOTES.md", "LICENSE"]
     ]
   end
 end

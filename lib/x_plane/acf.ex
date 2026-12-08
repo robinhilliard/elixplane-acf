@@ -22,24 +22,58 @@ defmodule XPlane.Acf do
 
   import Kernel, except: [to_string: 1]
 
-  alias XPlane.Acf.{Document, Encoder, Parser}
+  alias XPlane.Acf.{Document, Encoder, Parser, Validate}
 
   @type t :: Document.t()
 
-  @doc "Parse `.acf` contents from a string."
-  @spec parse(String.t()) :: {:ok, t()} | {:error, term()}
-  defdelegate parse(content), to: Parser, as: :parse_string
+  @doc """
+  Parse `.acf` contents from a string.
 
-  @doc "Read and parse a `.acf` file from disk."
+  A document that fails `XPlane.Acf.Validate.validate/1` comes back as
+  `{:error, [XPlane.Acf.Validate.Issue.t()]}` and is not returned.
+  """
+  @spec parse(String.t()) :: {:ok, t()} | {:error, term()}
+  def parse(content) when is_binary(content) do
+    with {:ok, doc} <- Parser.parse_string(content) do
+      Validate.validate(doc)
+    end
+  end
+
+  @doc """
+  Read and parse a `.acf` file from disk.
+
+  A document that fails `XPlane.Acf.Validate.validate/1` comes back as
+  `{:error, [XPlane.Acf.Validate.Issue.t()]}` and is not returned.
+  """
   @spec read(Path.t()) :: {:ok, t()} | {:error, term()}
-  defdelegate read(path), to: Parser, as: :parse_file
+  def read(path) do
+    with {:ok, doc} <- Parser.parse_file(path) do
+      Validate.validate(doc)
+    end
+  end
+
+  @doc "Run the structural checks. See `XPlane.Acf.Validate.validate/1`."
+  @spec validate(t()) :: {:ok, t()} | {:error, [XPlane.Acf.Validate.Issue.t()]}
+  defdelegate validate(doc), to: Validate
+
+  defp refusal(path, reasons) when is_list(reasons) do
+    detail =
+      Enum.map_join(reasons, "\n", fn
+        %{message: message} when is_binary(message) -> message
+        other -> inspect(other)
+      end)
+
+    "refused #{path}:\n#{detail}"
+  end
+
+  defp refusal(path, reason), do: "could not read #{path}: #{inspect(reason)}"
 
   @doc "Read a `.acf` file, raising on error."
   @spec read!(Path.t()) :: t()
   def read!(path) do
     case read(path) do
       {:ok, doc} -> doc
-      {:error, reason} -> raise "could not read #{inspect(path)}: #{inspect(reason)}"
+      {:error, reason} -> raise refusal(path, reason)
     end
   end
 
